@@ -1,0 +1,16 @@
+{
+  "name": "hindsight-workspace",
+  "version": "1.0.0",
+  "description": "Orchestrates Hindsight backend and frontend",
+  "scripts": {
+    "install:all": "npm install && cd backend && npm install && cd ../forntend && npm install",
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd forntend && npm run dev",
+    "backend": "cd backend && npm start",
+    "frontend": "cd forntend && npm run dev"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
