@@ -1,0 +1,78 @@
+services:
+
+  # ── Database ──────────────────────────────
+  db:
+    image: postgres:13
+    environment:
+      POSTGRES_DB: judge0
+      POSTGRES_USER: judge0
+      POSTGRES_PASSWORD: judge0
+    volumes:
+      - judge0_postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  # ── Cache ─────────────────────────────────
+  redis:
+    image: redis:6
+    restart: unless-stopped
+
+  # ── Workers ───────────────────────────────
+  judge0-worker:
+    image: judge0/judge0:latest
+    privileged: true
+    security_opt:
+      - no-new-privileges:false
+    cap_add:
+      - SYS_ADMIN
+    command: [ "./scripts/workers" ]
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    environment:
+      RAILS_ENV: production
+      SECRET_KEY_BASE: "judge0supersecretkey1234567890abcdefghijklmnop"
+      POSTGRES_HOST: db
+      POSTGRES_DB: judge0
+      POSTGRES_USER: judge0
+      POSTGRES_PASSWORD: judge0
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      COUNT_OF_WORKERS: 2
+      ALLOW_ORIGIN: "*"
+    depends_on:
+      - db
+      - redis
+    restart: unless-stopped
+
+  # ── API Server ────────────────────────────
+  judge0:
+    image: judge0/judge0:latest
+    privileged: true
+    security_opt:
+      - no-new-privileges:false
+    cap_add:
+      - SYS_ADMIN
+    ports:
+      - "2358:2358"
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    environment:
+      RAILS_ENV: production
+      SECRET_KEY_BASE: "judge0supersecretkey1234567890abcdefghijklmnop"
+      POSTGRES_HOST: db
+      POSTGRES_DB: judge0
+      POSTGRES_USER: judge0
+      POSTGRES_PASSWORD: judge0
+      POSTGRES_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      COUNT_OF_WORKERS: 2
+      ALLOW_ORIGIN: "*"
+    depends_on:
+      - db
+      - redis
+      - judge0-worker
+    restart: unless-stopped
+
+volumes:
+  judge0_postgres:
