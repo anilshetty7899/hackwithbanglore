@@ -59,8 +59,8 @@ export default function ProgressPage() {
           { icon: Trophy, label: 'Solved', value: stats?.problemsSolved || 0, color: 'text-accent-teal' },
           { icon: Flame, label: 'Streak', value: stats?.streak || 0, color: 'text-fire-accent' },
           { icon: TrendingUp, label: 'Accuracy', value: `${stats?.accuracy || 0}%`, color: 'text-accent-cyan' },
-          { icon: Lightbulb, label: 'Hints Used', value: 0, color: 'text-yellow-400' },
-          { icon: Star, label: 'Hints Earned', value: 0, color: 'text-purple-400' },
+          { icon: Lightbulb, label: 'Hints Used', value: stats?.hintsUsed || 0, color: 'text-yellow-400' },
+          { icon: Star, label: 'Hints Earned', value: stats?.hintsEarned || 0, color: 'text-purple-400' },
         ].map(s => (
           <div key={s.label} className="bg-bg-card rounded-lg p-4 border border-border">
             <div className="flex items-center gap-2 mb-2">

@@ -90,11 +90,20 @@ Return only the JSON. No explanation, no markdown.
 `;
 
 // Generate a small earned hint after student passes the gate
-const DIRECT_HINT_PROMPT = (problem_title, topic) => `
+const DIRECT_HINT_PROMPT = (problem_title, topic, previous_hints = []) => `
 A student is working on the problem: '${problem_title}' in the topic of '${topic}'.
 
 They have already proven they understand the core concepts.
 Give them a small, directional nudge to help them move forward.
+
+${previous_hints.length > 0
+    ? `IMPORTANT: The following hints have already been given to the student:
+${previous_hints.map((h, i) => `- ${h}`).join('\n')}
+
+Your task is to provide a NEW, DIFFERENT hint that focuses on a different aspect of the problem or approach.`
+    : 'Give them a fresh starting hint.'
+  }
+
 Do not provide a full solution or code.
 One or two sentences max.
 `;
@@ -115,9 +124,9 @@ Return only the JSON. No explanation, no markdown.
 `;
 
 module.exports = {
-    SOCRATIC_SYSTEM_PROMPT,
-    HINT_GATE_PROMPT,
-    GRADE_ANSWER_PROMPT,
-    DIRECT_HINT_PROMPT,
-    MISTAKE_PATTERN_PROMPT,
+  SOCRATIC_SYSTEM_PROMPT,
+  HINT_GATE_PROMPT,
+  GRADE_ANSWER_PROMPT,
+  DIRECT_HINT_PROMPT,
+  MISTAKE_PATTERN_PROMPT,
 };

@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const { jsonCompletion } = require('../../service/llm');
 const { activeSessions } = require('./sessionController');
 const {
@@ -6,6 +7,8 @@ const {
     DIRECT_HINT_PROMPT,
 } = require('../../constant/prompts');
 
+const HintUsage = require('../../model/hintUsage.model');
+
 // In-memory hint gate store per user (can move to Redis later)
 const hintGates = {};
 
@@ -13,12 +16,13 @@ const hintGates = {};
 //  STEP 1: Request hint — opens the gate, sends 2 concept questions
 // ─────────────────────────────────────────────────────────────────────────────
 const requestHint = async (req, res) => {
-    const { user_id, problem_title, topic } = req.body;
+    const { user_id, problem_title, topic, problem_id } = req.body;
 
     if (!user_id || !problem_title || !topic) {
         return res.status(400).json({ error: 'user_id, problem_title, and topic are required' });
     }
 
+    const userObjectId = new mongoose.Types.ObjectId(user_id);
     const session = activeSessions[user_id];
     const problemTitle = problem_title || session?.problem_title || 'this problem';
     const problemTopic = topic || session?.topic || 'coding';
@@ -52,7 +56,22 @@ const requestHint = async (req, res) => {
         attempts: [0, 0],
         problem_title: problemTitle,
         topic: problemTopic,
+        problem_id: problem_id || session?.problem_id,
     };
+
+    // 🔥 Persist hint request
+    if (problem_id || session?.problem_id) {
+        await HintUsage.create({
+            user_id: userObjectId,
+            problem_id: problem_id || session?.problem_id,
+            problem_title: problemTitle,
+            topic: problemTopic,
+            questions,
+            answers_passed: [false, false],
+            attempts: [0, 0],
+            status: 'gate_opened',
+        });
+    }
 
     return res.json({
         status: 'gate_opened',
@@ -66,6 +85,9 @@ const requestHint = async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 const answerHintGate = async (req, res) => {
     const { user_id, question_index, answer } = req.body;
+    if (!user_id) return res.status(400).json({ error: 'user_id is required' });
+
+    const userObjectId = new mongoose.Types.ObjectId(user_id);
 
     const gate = hintGates[user_id];
     if (!gate) {
@@ -100,26 +122,56 @@ const answerHintGate = async (req, res) => {
     gate.answers_passed[question_index] = passed;
     const bothPassed = gate.answers_passed.every(Boolean);
 
+    let hint = null;
+
     if (bothPassed) {
-        // Mark hint earned in active session
         const session = activeSessions[user_id];
         if (session) session.hints_earned = (session.hints_earned || 0) + 1;
 
-        // Generate the actual earned hint via LLM
-        const hintPrompt = DIRECT_HINT_PROMPT(gate.problem_title, gate.topic);
-        const hint = await jsonCompletion(
+        // 🔥 Generate the actual earned hint via LLM
+        // First, fetch previous hints for this user/problem to ensure uniqueness
+        const previousRecords = await HintUsage.find({
+            user_id: userObjectId,
+            problem_id: gate.problem_id,
+            status: 'unlocked'
+        }).select('hint').lean();
+
+        const previous_hints = previousRecords
+            .map(r => r.hint)
+            .filter(Boolean);
+
+        const hintPrompt = DIRECT_HINT_PROMPT(gate.problem_title, gate.topic, previous_hints);
+        const hintResponse = await jsonCompletion(
             'You are a Socratic coding mentor giving a brief, helpful hint.',
             hintPrompt
         );
-
+        hint = hintResponse.trim();
         delete hintGates[user_id];
+    }
 
+    // 🔥 Update persistent record (Final Update)
+    if (gate.problem_id) {
+        await HintUsage.findOneAndUpdate(
+            { user_id: userObjectId, problem_id: gate.problem_id, status: 'gate_opened' },
+            {
+                $set: {
+                    answers_passed: gate.answers_passed,
+                    attempts: gate.attempts,
+                    status: bothPassed ? 'unlocked' : 'gate_opened',
+                    hint: hint || undefined, // Store the hint if generated
+                },
+            },
+            { sort: { createdAt: -1 } }
+        );
+    }
+
+    if (bothPassed) {
         return res.json({
             status: 'hint_earned',
             passed: true,
             feedback,
             hint_unlocked: true,
-            hint: hint.trim(),
+            hint,
             message: 'Well done! You have earned your hint. Here it is:',
         });
     }
@@ -150,6 +202,7 @@ You are a coding mentor.
 Before giving a hint, ask 2 short diagnostic questions to understand:
 - What the student has tried
 - Where they are stuck
+- What they think is the next step
 
 Rules:
 - Do NOT give hint yet

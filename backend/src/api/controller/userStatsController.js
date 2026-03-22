@@ -1,20 +1,38 @@
+const mongoose = require('mongoose');
 const Submission = require('../../model/submission.model');
 const Problem = require('../../model/problem.model');
+const HintUsage = require('../../model/hintUsage.model');
 
 // 🔹 1. USER STATS
 exports.getUserStats = async (req, res) => {
     try {
         if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
-        const userId = req.user._id;
+        const userId = new mongoose.Types.ObjectId(req.user._id);
 
-        const [total, accepted, solvedProblems] = await Promise.all([
+        const [total, accepted, solvedProblems, hintData] = await Promise.all([
             Submission.countDocuments({ user_id: userId }),
             Submission.countDocuments({ user_id: userId, status: 'accepted' }),
             Submission.distinct('problem_id', {
                 user_id: userId,
                 status: 'accepted',
             }),
+            HintUsage.aggregate([
+                { $match: { user_id: userId } },
+                {
+                    $group: {
+                        _id: null,
+                        total_requested: { $sum: 1 },
+                        total_unlocked: {
+                            $sum: {
+                                $cond: [{ $eq: ['$status', 'unlocked'] }, 1, 0],
+                            },
+                        },
+                    },
+                },
+            ]),
         ]);
+
+        const hintStats = hintData[0] || {};
 
         // 🔥 Streak calculation
         const days = await Submission.aggregate([
@@ -47,6 +65,8 @@ exports.getUserStats = async (req, res) => {
             problemsSolved: solvedProblems.length,
             accuracy: total ? Math.round((accepted / total) * 100) : 0,
             streak,
+            hintsUsed: hintStats.total_requested || 0,
+            hintsEarned: hintStats.total_unlocked || 0,
         });
 
     } catch (err) {
@@ -54,16 +74,13 @@ exports.getUserStats = async (req, res) => {
     }
 };
 
-
-
-
 // 🔹 2. INSIGHT BANNER
 exports.getInsightBanner = async (req, res) => {
     try {
-        if (!req.user) return res.status(401).json({ error: 'Unauthorized' });
-        const userId = req.user._id;
+        const userId = new mongoose.Types.ObjectId(req.user._id);
 
-        const result = await Submission.aggregate([
+        // 🔥 Get failed submission topics
+        const failedSubmissions = await Submission.aggregate([
             { $match: { user_id: userId, status: { $ne: 'accepted' } } },
             {
                 $lookup: {
@@ -80,14 +97,31 @@ exports.getInsightBanner = async (req, res) => {
                     count: { $sum: 1 },
                 },
             },
-            { $sort: { count: -1 } },
-            { $limit: 1 },
         ]);
 
-        const topic = result[0]?._id || 'general';
+        // 🔥 Get high hint usage topics
+        const hintedTopics = await HintUsage.aggregate([
+            { $match: { user_id: userId } },
+            {
+                $group: {
+                    _id: '$topic',
+                    count: { $sum: 1 },
+                },
+            },
+        ]);
+
+        // Combine scores
+        const combined = {};
+        for (let t of failedSubmissions) combined[t._id] = (combined[t._id] || 0) + t.count;
+        for (let t of hintedTopics) combined[t._id] = (combined[t._id] || 0) + t.count * 2; // Hints weighted more
+
+        const bestStruggle = Object.entries(combined).sort((a, b) => b[1] - a[1])[0];
+        const topic = bestStruggle ? bestStruggle[0] : 'general';
 
         res.json({
-            message: `You struggle most with ${topic}`,
+            message: bestStruggle
+                ? `You're focusing hard on ${topic}. Keep practicing to master it!`
+                : "You haven't struggled much yet. Ready for a harder challenge?",
             topic,
         });
 

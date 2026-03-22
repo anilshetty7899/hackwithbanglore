@@ -18,6 +18,7 @@ const startSession = async (req, res) => {
 
         activeSessions[user_id] = {
             memory,
+            problem_id,
             problem_title,
             topic,
             hints_taken: 0,

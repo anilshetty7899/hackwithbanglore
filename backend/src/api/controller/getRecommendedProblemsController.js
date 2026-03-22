@@ -1,6 +1,7 @@
+const mongoose = require('mongoose');
 const Submission = require('../../model/submission.model');
 const Problem = require('../../model/problem.model');
-const { jsonCompletion } = require('../../service/llm');
+const HintUsage = require('../../model/hintUsage.model');
 
 exports.getRecommendedProblems = async (req, res) => {
     try {
@@ -9,40 +10,65 @@ exports.getRecommendedProblems = async (req, res) => {
             return res.status(401).json({ message: 'Unauthorized' });
         }
 
-        const insights = await Submission.aggregate([
-            { $match: { user_id: userId } },
-            {
-                $lookup: {
-                    from: 'problems',
-                    localField: 'problem_id',
-                    foreignField: '_id',
-                    as: 'problem',
-                },
-            },
-            { $unwind: '$problem' },
-            {
-                $group: {
-                    _id: '$problem.topic',
-                    wrong: {
-                        $sum: {
-                            $cond: [{ $ne: ['$status', 'accepted'] }, 1, 0],
-                        },
+        const userObjectId = new mongoose.Types.ObjectId(userId);
+
+        const [submissionInsights, hintInsights] = await Promise.all([
+            Submission.aggregate([
+                { $match: { user_id: userObjectId } },
+                {
+                    $lookup: {
+                        from: 'problems',
+                        localField: 'problem_id',
+                        foreignField: '_id',
+                        as: 'problem',
                     },
-                    total: { $sum: 1 },
                 },
-            },
-            {
-                $project: {
-                    topic: '$_id',
-                    weaknessScore: { $divide: ['$wrong', '$total'] },
+                { $unwind: '$problem' },
+                {
+                    $group: {
+                        _id: '$problem.topic',
+                        wrong: {
+                            $sum: {
+                                $cond: [{ $ne: ['$status', 'accepted'] }, 1, 0],
+                            },
+                        },
+                        total: { $sum: 1 },
+                    },
                 },
-            },
-            { $sort: { weaknessScore: -1 } },
-            { $limit: 3 },
+            ]),
+            HintUsage.aggregate([
+                { $match: { user_id: userObjectId } },
+                {
+                    $group: {
+                        _id: '$topic',
+                        hints: { $sum: 1 },
+                    },
+                },
+            ]),
         ]);
 
-        const topic = insights[0]?.topic || 'arrays';
-        const difficulty = 'medium';
+        // 🔥 Combine insights into a weighted weakness score
+        const stats = {};
+
+        submissionInsights.forEach(i => {
+            const topic = i._id;
+            stats[topic] = (stats[topic] || 0) + (i.wrong / (i.total || 1)) * 5;
+        });
+
+        hintInsights.forEach(i => {
+            const topic = i._id;
+            stats[topic] = (stats[topic] || 0) + (i.hints * 1.5);
+        });
+
+        const sortedTopics = Object.entries(stats).sort((a, b) => b[1] - a[1]);
+        const bestTopic = sortedTopics[0]?.[0] || 'arrays';
+        const rawScore = sortedTopics[0]?.[1] || 0;
+
+        const aiReason = rawScore > 5
+            ? `Based on your recent struggles in ${bestTopic}`
+            : rawScore > 0
+                ? `Strengthen your foundations in ${bestTopic}`
+                : `Ready to explore ${bestTopic}?`;
 
         const solved = await Submission.distinct('problem_id', {
             user_id: userId,
@@ -50,8 +76,8 @@ exports.getRecommendedProblems = async (req, res) => {
         });
 
         const problems = await Problem.find({
-            topic,
-            difficulty,
+            topic: bestTopic,
+            difficulty: 'medium',
             _id: { $nin: solved },
         })
             .limit(3)
@@ -64,7 +90,7 @@ exports.getRecommendedProblems = async (req, res) => {
                 difficulty: p.difficulty,
                 topic: p.topic,
                 slug: p.slug,
-                aiReason: `Practice more ${topic}`,
+                aiReason: aiReason,
             }))
         );
 
@@ -72,4 +98,3 @@ exports.getRecommendedProblems = async (req, res) => {
         res.status(500).json({ error: err.message });
     }
 };
-

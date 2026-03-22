@@ -60,6 +60,12 @@ const submissionSchema = new mongoose.Schema(
             type: Boolean,
             default: false,
         },
+
+        is_solved: {
+            type: Boolean,
+            default: false,
+            index: true,
+        },
     },
     { timestamps: true }
 );
