@@ -1,13 +1,18 @@
 export interface Problem {
   id: string;
+  _id?: string;
+  slug: string;
   title: string;
   difficulty: 'Easy' | 'Medium' | 'Hard';
   tags: string[];
   acceptance: number;
   description: string;
+  topic?: string;
   examples: ProblemExample[];
   constraints: string[];
   starterCode: Record<string, string>;
+  starter_code?: Record<string, string>;
+  test_cases?: any[];
   aiPriority: 'High' | 'Medium' | null;
   aiReason: string;
   status?: 'solved' | 'attempted' | 'unsolved';

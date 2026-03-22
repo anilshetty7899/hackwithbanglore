@@ -78,7 +78,7 @@ const getFallbackCode = (lang: Language): string => {
  * Resolve starter code: prefer backend's starter_code for the given language,
  * fall back to a generic template.
  */
-const resolveStarterCode = (problem: Problem | undefined, lang: Language): string =>
+const resolveStarterCode = (problem: Problem | null | undefined, lang: Language): string =>
   problem?.starter_code?.[lang] ?? getFallbackCode(lang);
 
 /* ─── Helpers ────────────────────────────────────────────────────── */
@@ -262,7 +262,7 @@ export default function EditorPage() {
   const router = useRouter();
 
   const { data: problem, isLoading } = useProblem(slug) as {
-    data: Problem | undefined;
+    data: Problem | null | undefined;
     isLoading: boolean;
   };
   const { user } = useAuth();

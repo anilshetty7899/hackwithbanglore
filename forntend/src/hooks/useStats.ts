@@ -51,28 +51,52 @@ const useFetch = <T,>(fn: () => Promise<any>, key: string, dependencies: any[] =
   return state;
 };
 
-//
 // 📊 STATS HOOKS
 //
 
+export interface UserStats {
+  problemsSolved: number;
+  accuracy: number;
+  streak: number;
+  xp?: number;
+  languages?: { name: string; proficiency: number }[];
+}
+
+export interface UserActivity {
+  problem: string;
+  verdict: string;
+  language: string;
+  timestamp?: string;
+}
+
+export interface UserProficiency {
+  name: string;
+  proficiency: number;
+}
+
+export interface Insight {
+  message: string;
+  type?: string;
+}
+
 export const useUserStats = () => {
   const { user } = useAuth();
-  return useFetch(() => statsApi.getUserStats(user?.id || ""), "user-stats", [user?.id]);
+  return useFetch<UserStats>(() => statsApi.getUserStats(user?.id || ""), "user-stats", [user?.id]);
 };
 
 export const useUserActivities = () => {
   const { user } = useAuth();
-  return useFetch(() => statsApi.getUserActivities(user?.id || ""), "user-activities", [user?.id]);
+  return useFetch<UserActivity[]>(() => statsApi.getUserActivities(user?.id || ""), "user-activities", [user?.id]);
 };
 
 export const useUserProficiency = () => {
   const { user } = useAuth();
-  return useFetch(() => statsApi.getUserProficiency(user?.id || ""), "user-proficiency", [user?.id]);
+  return useFetch<UserProficiency[]>(() => statsApi.getUserProficiency(user?.id || ""), "user-proficiency", [user?.id]);
 };
 
 export const useInsightBanner = () => {
   const { user } = useAuth();
-  return useFetch(() => statsApi.getInsightBanner(user?.id || ""), "insight-banner", [user?.id]);
+  return useFetch<Insight>(() => statsApi.getInsightBanner(user?.id || ""), "insight-banner", [user?.id]);
 };
 
 export interface RecommendedProblem {

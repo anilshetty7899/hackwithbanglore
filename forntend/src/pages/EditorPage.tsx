@@ -95,14 +95,13 @@ const EditorPage = () => {
         <div className="p-4 border-b border-border">
           <div className="flex items-center gap-2 mb-2">
             <h1 className="font-display text-lg font-bold text-text-primary">{problem.title}</h1>
-            <span className={`text-xs font-display px-2 py-0.5 rounded ${
-              problem.difficulty === 'Easy' ? 'bg-accent-teal/20 text-accent-teal'
+            <span className={`text-xs font-display px-2 py-0.5 rounded ${problem.difficulty === 'Easy' ? 'bg-accent-teal/20 text-accent-teal'
               : problem.difficulty === 'Medium' ? 'bg-fire-accent/20 text-fire-accent'
-              : 'bg-destructive/20 text-destructive'
-            }`}>{problem.difficulty}</span>
+                : 'bg-destructive/20 text-destructive'
+              }`}>{problem.difficulty}</span>
           </div>
           <div className="flex gap-1.5">
-            {problem.tags.map(t => (
+            {problem.tags.map((t: string) => (
               <span key={t} className="text-xs font-body px-2 py-0.5 rounded bg-bg-code text-text-secondary">{t}</span>
             ))}
           </div>
@@ -114,9 +113,8 @@ const EditorPage = () => {
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={`px-4 py-2.5 text-xs font-display capitalize transition-colors border-b-2 ${
-                tab === t ? 'border-accent-teal text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary'
-              }`}
+              className={`px-4 py-2.5 text-xs font-display capitalize transition-colors border-b-2 ${tab === t ? 'border-accent-teal text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary'
+                }`}
             >
               {t === 'coach' ? 'AI Coach' : t}
             </button>
@@ -155,11 +153,10 @@ const EditorPage = () => {
                     animate={{ opacity: 1, y: 0 }}
                     className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
                   >
-                    <div className={`max-w-[85%] rounded-lg p-3 text-sm font-body ${
-                      msg.role === 'ai'
-                        ? 'bg-bg-card border-l-2 border-accent-teal text-text-primary'
-                        : 'bg-btn-submit text-text-primary'
-                    }`}>
+                    <div className={`max-w-[85%] rounded-lg p-3 text-sm font-body ${msg.role === 'ai'
+                      ? 'bg-bg-card border-l-2 border-accent-teal text-text-primary'
+                      : 'bg-btn-submit text-text-primary'
+                      }`}>
                       {msg.content}
                     </div>
                   </motion.div>

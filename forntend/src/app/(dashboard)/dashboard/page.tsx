@@ -7,6 +7,8 @@ import {
   useInsightBanner,
   useUserActivities,
   useRecommendedProblems,
+  UserActivity,
+  RecommendedProblem,
 } from "@/hooks/useStats";
 import Link from "next/link";
 import {
@@ -112,7 +114,7 @@ export default function DashboardPage() {
               </p>
             ) : (
               <div className="grid sm:grid-cols-3 gap-4">
-                {recommended?.slice(0, 3).map((p: any) => (
+                {recommended?.slice(0, 3).map((p: RecommendedProblem) => (
                   <Link
                     key={p.id}
                     href={`/problems/${p.slug}`} // ✅ slug fix
@@ -145,18 +147,17 @@ export default function DashboardPage() {
             </h2>
 
             <div className="bg-bg-card border rounded-lg divide-y">
-              {activities?.slice(0, 5).map((s: any, i: number) => (
+              {activities?.slice(0, 5).map((s: UserActivity, i: number) => (
                 <div
                   key={i}
                   className="flex justify-between px-4 py-3"
                 >
                   <div className="flex gap-3">
                     <span
-                      className={`w-2 h-2 rounded-full ${
-                        s.verdict === "accepted"
+                      className={`w-2 h-2 rounded-full ${s.verdict === "accepted"
                           ? "bg-accent-teal"
                           : "bg-fire-accent"
-                      }`}
+                        }`}
                     />
                     <span className="text-sm">{s.problem}</span> {/* ✅ FIX */}
                   </div>

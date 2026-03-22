@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { getProblems, getProblemById } from "@/api/problem";
+import { Problem } from "@/lib/types";
 
 // 🔥 get all problems
 export const useProblems = () => {
-  const [data, setData] = useState<any[]>([]);
+  const [data, setData] = useState<Problem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -15,7 +16,7 @@ export const useProblems = () => {
           ...p,
           id: p.id || p._id,
           slug: p.slug || p.id || p._id, // Ensure slug exists
-        }));
+        } as Problem));
 
         setData(formatted);
       } catch (err) {
@@ -33,7 +34,7 @@ export const useProblems = () => {
 
 
 export const useProblem = (slug: string) => {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<Problem | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
